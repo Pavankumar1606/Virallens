@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+backend/.model-cache/
+backend/test/fixtures/generated/
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts

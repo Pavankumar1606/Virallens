@@ -1,0 +1,20 @@
+{
+  "name": "virallens",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ViralLens — chat with your documents (RAG)",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "migrate": "npm run migrate -w backend",
+    "test": "npm test -w backend",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend"
+  },
+  "engines": {
+    "node": ">=20.18"
+  }
+}
