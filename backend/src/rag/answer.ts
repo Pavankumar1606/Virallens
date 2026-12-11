@@ -19,6 +19,20 @@ async function countReadyDocuments(db: Db, userId: string): Promise<number> {
   return Number(rows[0]!.n);
 }
 
+const REFERENCE_WORDS =
+  /\b(it|its|it's|they|them|their|that|those|this|these|he|she|him|his|her|same|above|previous|earlier|former|latter|one|ones|also|else|instead|what about|how about)\b/i;
+
+/**
+ * Only short questions that refer back to something ("and its price?",
+ * "what about the second one?") are searched together with the previous
+ * question. A new, self-contained question is searched on its own, so an
+ * earlier topic cannot pull unrelated passages past the relevance gate.
+ */
+export function isFollowUp(question: string): boolean {
+  const words = question.trim().split(/\s+/).length;
+  return words <= 14 && (REFERENCE_WORDS.test(question) || /^(and|but|or|so)\b/i.test(question.trim()));
+}
+
 async function generate(llm: LlmClient, messages: ChatMessage[]) {
   const first = await llm.completeJson(messages);
   const parsed = parseModelOutput(first);
@@ -56,7 +70,7 @@ export async function answerQuestion(
   }
 
   const previousQuestion = [...history].reverse().find((t) => t.role === 'user')?.content ?? null;
-  const retrieved = await retrieve(db, userId, question, previousQuestion);
+  const retrieved = await retrieve(db, userId, question, isFollowUp(question) ? previousQuestion : null);
   if (!retrieved.length) {
     return {
       retrieved,

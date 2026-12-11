@@ -80,6 +80,14 @@ describe('RAG answers through the API', () => {
     expect(payload.reason).toBe('validation_failed');
   });
 
+  it('does not let an earlier topic pull irrelevant passages into an unrelated question', async () => {
+    const first = await ask(user.agent, 'What is the unit price of the Docking Station?');
+    llm.reset();
+    const unrelated = await ask(user.agent, 'What is the boiling point of liquid nitrogen?', first.body.conversation.id);
+    expect((answerOf(unrelated) as AbstainPayload).reason).toBe('no_relevant_passages');
+    expect(llm.calls).toHaveLength(0);
+  });
+
   it('supports follow-up questions using conversation context', async () => {
     const first = await ask(user.agent, 'What is the unit price of the Docking Station?');
     const followUp = await ask(user.agent, 'And what is the quantity of Ergonomic Chair purchased?', first.body.conversation.id);
@@ -250,5 +258,15 @@ describe('answer validation', () => {
   it('tolerates prose or code fences around the JSON, and rejects non-JSON', () => {
     expect(parseModelOutput('Here you go:\n```json\n{"status":"answered","claims":[]}\n```')).not.toBeNull();
     expect(parseModelOutput('I cannot help with that.')).toBeNull();
+  });
+});
+
+describe('follow-up detection', () => {
+  it('uses the previous question only for questions that refer back to it', async () => {
+    const { isFollowUp } = await import('../src/rag/answer.js');
+    expect(isFollowUp('And what about the quantity?')).toBe(true);
+    expect(isFollowUp('What is its unit price?')).toBe(true);
+    expect(isFollowUp('What is the capital of Peru?')).toBe(false);
+    expect(isFollowUp('How often must the emergency generator at the Rotterdam site be test-run?')).toBe(false);
   });
 });
