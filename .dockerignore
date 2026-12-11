@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+**/dist
+**/.model-cache
+**/*.log
+.env
+.env.*
+!.env.example
+.git
+samples

@@ -10,7 +10,8 @@
     "migrate": "tsx --env-file-if-exists=../.env src/db/migrate.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "tsx --env-file-if-exists=../.env scripts/eval-live.ts"
+    "eval": "tsx --env-file-if-exists=../.env scripts/eval-live.ts",
+    "samples": "tsx scripts/make-sample-pdfs.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

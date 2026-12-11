@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+
+if (existsSync('../.env')) process.loadEnvFile('../.env');
+if (!process.env.TEST_DATABASE_URL) {
+  throw new Error('Set TEST_DATABASE_URL (in .env or the environment) to a dedicated test database. It will be TRUNCATED.');
+}
 
 /**
  * Tests run against a real Postgres + pgvector database (they truncate it, so
@@ -7,7 +13,7 @@ import { defineConfig } from 'vitest/config';
  */
 const testEnv = {
   NODE_ENV: 'test',
-  DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://virallens_app:virallens_dev_pw@localhost:5432/virallens_test',
+  DATABASE_URL: process.env.TEST_DATABASE_URL,
   WORKER_ENABLED: 'false',
   MAX_UPLOAD_MB: '5',
   LLM_API_KEY: 'test-key-not-used',

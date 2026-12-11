@@ -1,0 +1,62 @@
+# One command to run everything locally:
+#   cp .env.example .env   # add LLM_API_KEY (free Groq key) or point at Ollama
+#   docker compose up --build
+# Then open http://localhost:3000
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres-local-only}
+      POSTGRES_DB: postgres
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-change-me-local-only}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/db-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d virallens']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    # Not exposed on the host by default; uncomment to inspect with psql.
+    # ports: ['5432:5432']
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://virallens_app:${POSTGRES_APP_PASSWORD:-change-me-local-only}@db:5432/virallens
+      FRONTEND_ORIGIN: http://localhost:3000
+      # Local http://localhost: cookies must not require HTTPS.
+      COOKIE_SECURE: 'false'
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-llama-3.3-70b-versatile}
+      EMBEDDING_CACHE_DIR: /app/.model-cache
+    volumes:
+      - model-cache:/app/.model-cache
+    # host.docker.internal lets the backend reach Ollama running on the host.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        BACKEND_URL: http://backend:4000
+    depends_on:
+      - backend
+    ports:
+      - '3000:3000'
+
+volumes:
+  db-data:
+  model-cache:
