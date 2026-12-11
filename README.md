@@ -108,7 +108,29 @@ docker compose up --build
 
 Compose starts `pgvector/pgvector:pg16`, creates a **non-superuser** app role (so row-level security applies), builds and runs the API and the web app, and exposes http://localhost:3000. To use Ollama on your machine instead of Groq, set `LLM_BASE_URL=http://host.docker.internal:11434/v1` and `LLM_MODEL=llama3.1:8b` in `.env`.
 
-### Option B — Node + your own Postgres
+### Option B — Node + hosted Postgres (just a connection string, no Docker)
+
+Uses a free hosted Postgres such as **Neon** (pgvector included). One-time setup in the provider's SQL editor:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+-- A dedicated role created in SQL. Do NOT use the project's default role:
+-- on Neon it bypasses row-level security.
+CREATE ROLE virallens_app LOGIN PASSWORD '<long random password>';
+GRANT USAGE, CREATE ON SCHEMA public TO virallens_app;
+```
+
+Then in `.env`:
+
+```
+DATABASE_URL=postgresql://virallens_app:<password>@<host>/<db>?sslmode=require
+DATABASE_SSL=true
+LLM_API_KEY=<groq key>
+```
+
+Use the **direct** (non-pooler) host: migrations take a session-level advisory lock. Then run `npm install` and `npm run dev`. On startup the API logs a warning if row-level security is not enforced. If you see that warning, the connection is using the wrong role. For `npm test`, create a second database (`virallens_test`) the same way and set `TEST_DATABASE_URL`. It is truncated on every run.
+
+### Option C — Node + your own local Postgres
 
 1. **Postgres 16 with pgvector** (`apt install postgresql-16-pgvector`, `brew install pgvector`, or the Docker image). As a superuser:
 
