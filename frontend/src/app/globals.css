@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
+
+/* Markdown inside answers (tables the model was asked to produce). */
+.answer-md table {
+  @apply my-2 w-full border-collapse text-sm;
+}
+.answer-md th,
+.answer-md td {
+  @apply border border-slate-200 px-2 py-1 text-left;
+}
+.answer-md th {
+  @apply bg-slate-100 font-medium;
+}
+.answer-md p {
+  @apply inline;
+}
+.answer-md ul {
+  @apply list-disc pl-5;
+}
