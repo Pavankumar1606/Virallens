@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   experimental: {
     // Answer generation (retrieval + LLM) can take longer than the 30s default.
     proxyTimeout: 120_000,
+    // Uploads go through the /api rewrite; Next truncates proxied bodies at
+    // 10 MB by default. Must exceed the backend's MAX_UPLOAD_MB (25) plus
+    // multipart overhead, otherwise large uploads hang.
+    proxyClientMaxBodySize: '30mb',
   },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${backendUrl}/api/:path*` }];

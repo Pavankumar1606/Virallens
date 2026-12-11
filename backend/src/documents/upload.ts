@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { config } from '../config.js';
 import { badRequest, unsupportedMedia } from '../lib/errors.js';
@@ -18,6 +19,23 @@ export const uploadMiddleware = multer({
     fieldSize: 1024,
   },
 }).single('file');
+
+/**
+ * Rejects an oversized upload from its Content-Length header, before any of
+ * the body is read. Besides saving work, this matters behind a proxy that
+ * truncates large bodies (Next.js rewrites cap them): waiting for bytes that
+ * never arrive would otherwise hang the request until it times out.
+ */
+export function rejectOversizedUpload(req: Request, res: Response, next: NextFunction): void {
+  const declared = Number(req.get('content-length') ?? 0);
+  const allowance = config.MAX_UPLOAD_MB * 1024 * 1024 + 64 * 1024; // multipart overhead
+  if (declared > allowance) {
+    res.set('Connection', 'close');
+    res.status(413).json({ error: { code: 'payload_too_large', message: `Files are limited to ${config.MAX_UPLOAD_MB} MB.` } });
+    return;
+  }
+  next();
+}
 
 export interface ValidatedUpload {
   filename: string;

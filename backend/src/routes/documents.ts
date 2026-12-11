@@ -8,7 +8,7 @@ import {
   listDocuments,
   replaceDocument,
 } from '../documents/service.js';
-import { uploadMiddleware, validateUpload } from '../documents/upload.js';
+import { rejectOversizedUpload, uploadMiddleware, validateUpload } from '../documents/upload.js';
 import { notFound } from '../lib/errors.js';
 import { isUuid } from '../lib/validate.js';
 
@@ -26,7 +26,7 @@ export function documentsRouter(): Router {
     res.json({ documents: await listDocuments(currentUserId(req)) });
   });
 
-  router.post('/', uploadMiddleware, async (req, res) => {
+  router.post('/', rejectOversizedUpload, uploadMiddleware, async (req, res) => {
     const upload = await validateUpload(req.file);
     res.status(201).json({ document: await createDocument(currentUserId(req), upload) });
   });
@@ -36,7 +36,7 @@ export function documentsRouter(): Router {
   });
 
   /** Upload a new version of an existing document. */
-  router.post('/:id/versions', uploadMiddleware, async (req, res) => {
+  router.post('/:id/versions', rejectOversizedUpload, uploadMiddleware, async (req, res) => {
     const id = documentId(req);
     const upload = await validateUpload(req.file);
     res.status(201).json({ document: await replaceDocument(currentUserId(req), id, upload) });
