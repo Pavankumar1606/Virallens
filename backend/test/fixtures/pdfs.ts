@@ -219,3 +219,10 @@ export function encryptedPdf(): Promise<Buffer> {
 export function malformedPdf(): Buffer {
   return Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.from('this is not really a pdf \x00\x01\x02 '.repeat(50))]);
 }
+
+/** A valid PDF with no text at all — opens fine, but processing must fail. */
+export function blankPdf(): Promise<Buffer> {
+  return render((doc) => {
+    doc.rect(100, 100, 50, 50).fill('#eeeeee');
+  });
+}
