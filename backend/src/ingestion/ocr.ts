@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 // English traineddata shipped as an npm package, so OCR works fully offline.
 const langPath = path.join(path.dirname(require.resolve('@tesseract.js-data/eng/package.json')), '4.0.0');
 
-/** Render scale for OCR: 2x of 72dpi ≈ 144dpi, a good speed/accuracy balance. */
+/** Render scale for OCR: 2.5 × 72 dpi ≈ 180 dpi, a good speed/accuracy balance for Tesseract. */
 const RENDER_SCALE = 2.5;
 const MIN_WORD_CONFIDENCE = 30;
 
