@@ -114,7 +114,16 @@ export async function retrieve(
 
   const minSimilarity = config.RETRIEVAL_MIN_SIMILARITY;
   return rows
-    .filter((r) => r.similarity >= minSimilarity || (r.coverage >= 0.5 && r.similarity >= minSimilarity - 0.15))
+    // Relevant if semantically close, or if it contains every search term of
+    // the question (short keyword questions like "what is Stack" embed poorly),
+    // or most terms and is reasonably close. The model and the validator
+    // still decide whether it actually answers the question.
+    .filter(
+      (r) =>
+        r.similarity >= minSimilarity ||
+        (lexemes.length > 0 && r.coverage >= 0.999) ||
+        (r.coverage >= 0.5 && r.similarity >= minSimilarity - 0.15),
+    )
     .map((r) => ({
       row: r,
       score: (r.vec_rank ? 1 / (RRF_K + r.vec_rank) : 0) + (r.fts_rank ? 1 / (RRF_K + r.fts_rank) : 0),

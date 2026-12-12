@@ -3,7 +3,7 @@ import { chunkDocument } from '../src/ingestion/chunker.js';
 import { extractPdf } from '../src/ingestion/extract.js';
 import { terminateOcr } from '../src/ingestion/ocr.js';
 import type { TableBlock } from '../src/ingestion/layout.js';
-import { contractPdf, largePdf, multiPageTablePdf, scannedPdf, tablesPdf } from './fixtures/pdfs.js';
+import { briefLikePdf, contractPdf, largePdf, multiPageTablePdf, scannedPdf, tablesPdf } from './fixtures/pdfs.js';
 
 const tablesOf = (pages: Awaited<ReturnType<typeof extractPdf>>['pages']) =>
   pages.flatMap((p) => p.blocks.filter((b): b is TableBlock => b.type === 'table').map((t) => ({ page: p.pageNumber, table: t })));
@@ -60,6 +60,24 @@ describe('PDF extraction', () => {
     const page3 = chunks.filter((c) => c.pageStart === 3);
     expect(page3.every((c) => c.content.includes('| Employee ID | Department | Annual Leave Days |'))).toBe(true);
     expect(chunks.some((c) => c.content.includes('Staff Leave Register - Page'))).toBe(false);
+  });
+
+  it('reads padded key/value tables with multi-line cells and centred labels, and keeps bullet lists as lists', async () => {
+    const { pages } = await extractPdf(await briefLikePdf());
+    const [table] = tablesOf(pages);
+    expect(table!.table.header).toEqual(['Item', 'Details']);
+    expect(table!.table.rows).toEqual([
+      ['Deadline', '48 hours from receiving this brief'],
+      ['Stack', 'TypeScript throughout: a Next.js and Tailwind CSS frontend, an Express backend. Everything else is your choice'],
+      ['AI tools', 'Expected. Use Claude Code, Cursor or anything else'],
+    ]);
+    const chunks = chunkDocument(pages);
+    const text = chunks.map((c) => c.content).join('\n');
+    // The label must not end up inside the sentence it labels.
+    expect(text).not.toContain('Express Stack backend');
+    // Bullet items stay whole and are not turned into a "● | text" table.
+    expect(text).toContain('• README: how to run it, how it works, the decisions and trade-offs you made, what you chose not to build and why, and the biggest risks you see in this product.');
+    expect(tablesOf(pages)).toHaveLength(1);
   });
 
   it('OCRs a scanned page (no text layer), including its table', async () => {

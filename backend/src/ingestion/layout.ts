@@ -95,10 +95,76 @@ export function buildLines(items: PositionedText[]): Line[] {
     }
   }
 
-  return groups
+  const lines = groups
     .map((group, i) => toLine(group, bounds[i]!))
     .filter((line) => line.text.length > 0)
     .sort((a, b) => a.top - b.top);
+  return mergeOverlappingLines(lines);
+}
+
+/**
+ * Lines that partly overlap vertically belong to one visual row. This is
+ * typical of table rows with multi-line cells where a short cell is centred
+ * vertically: "Stack" sits between the two lines of its wrapped description.
+ * Read naively top-to-bottom, the label would land in the middle of the
+ * other cell's sentence. Merging them into one row, with each column's text
+ * kept in top-to-bottom order, keeps every cell intact.
+ */
+function mergeOverlappingLines(lines: Line[]): Line[] {
+  const merged: Line[] = [];
+  let band: Line[] = [];
+  const flush = () => {
+    if (band.length) merged.push(band.length === 1 ? band[0]! : combineBand(band));
+    band = [];
+  };
+  for (const line of lines) {
+    const bottom = band.length ? Math.max(...band.map((l) => l.bottom)) : -Infinity;
+    const overlap = bottom - line.top;
+    if (band.length && overlap > 0.2 * Math.min(line.height, band[band.length - 1]!.height)) {
+      band.push(line);
+    } else {
+      flush();
+      band.push(line);
+    }
+  }
+  flush();
+  return merged;
+}
+
+function combineBand(band: Line[]): Line {
+  // Cluster segments that overlap horizontally (same column), keep vertical order inside each.
+  const pieces = band
+    .flatMap((line) => line.segments.map((s) => ({ ...s, top: line.top })))
+    .sort((a, b) => a.x0 - b.x0);
+  const columns: { x0: number; x1: number; parts: { text: string; top: number; x0: number }[] }[] = [];
+  for (const piece of pieces) {
+    const col = columns.find((c) => piece.x0 < c.x1 && piece.x1 > c.x0);
+    if (col) {
+      col.x0 = Math.min(col.x0, piece.x0);
+      col.x1 = Math.max(col.x1, piece.x1);
+      col.parts.push(piece);
+    } else {
+      columns.push({ x0: piece.x0, x1: piece.x1, parts: [piece] });
+    }
+  }
+  const segments: Segment[] = columns
+    .sort((a, b) => a.x0 - b.x0)
+    .map((c) => ({
+      x0: c.x0,
+      x1: c.x1,
+      text: c.parts
+        .sort((a, b) => a.top - b.top || a.x0 - b.x0)
+        .map((p) => p.text)
+        .join(' ')
+        .replace(/(\w)- (\w)/g, '$1$2'),
+    }));
+  return {
+    top: Math.min(...band.map((l) => l.top)),
+    bottom: Math.max(...band.map((l) => l.bottom)),
+    height: median(band.map((l) => l.height)),
+    segments,
+    text: segments.map((s) => s.text).join(' '),
+  };
 }
 
 function toLine(items: PositionedText[], bounds: { top: number; bottom: number }): Line {
@@ -247,7 +313,12 @@ function findTables(lines: Line[]): TableCandidate[] {
       const line = lines[j]!;
       const prev = lines[j - 1]!;
       const gap = line.top - prev.bottom;
-      if (gap > Math.max(prev.height, line.height) * 2.2) break;
+      const unit = Math.max(prev.height, line.height);
+      // Tables with padded cells space their rows widely; accept a larger gap
+      // only when the next line's cells line up with the columns seen so far.
+      const runLines = lines.slice(i, j).filter((l) => l.segments.length >= 2);
+      const aligned = line.segments.length >= 2 && alignsWith(line, inferColumns(runLines));
+      if (gap > unit * (aligned ? 4 : 2.2)) break;
       if (line.segments.length >= 2) {
         end = j;
         multiCount++;
@@ -277,6 +348,17 @@ function findTables(lines: Line[]): TableCandidate[] {
   return tables;
 }
 
+/** True if the line's segments fall into at least two distinct existing columns. */
+function alignsWith(line: Line, columns: Column[]): boolean {
+  if (columns.length < 2) return false;
+  // Column k owns the x-range between the middles of the gaps around it, so a
+  // header centred over its column and left-aligned body text both match.
+  const bounds = columns.slice(1).map((col, k) => (columns[k]!.x1 + col.x0) / 2);
+  const regionOf = (x: number) => bounds.filter((b) => x >= b).length;
+  const hit = new Set(line.segments.map((seg) => regionOf((seg.x0 + seg.x1) / 2)));
+  return hit.size >= 2;
+}
+
 /** Most multi-segment lines must place their segments in distinct columns. */
 function isConsistent(lines: Line[], columns: Column[]): boolean {
   let good = 0;
@@ -287,6 +369,14 @@ function isConsistent(lines: Line[], columns: Column[]): boolean {
   // Prose split by a stray gap usually yields 1-2 odd lines, not a consistent grid.
   const avgSegments = lines.reduce((s, l) => s + l.segments.length, 0) / lines.length;
   return good / lines.length >= 0.7 && avgSegments >= 1.8;
+}
+
+const LIST_MARKER = /^([●•◦▪▫■□○◆◇➢➤►▶✓✔\-–—*·]|\(?\d{1,3}[.)]|\(?[a-z][.)]|\(?[ivx]{1,4}[.)])$/i;
+
+/** First column is only bullets / list numbers. */
+function isMarkerList(rows: string[][]): boolean {
+  const firsts = rows.map((r) => (r[0] ?? '').trim()).filter(Boolean);
+  return firsts.length >= 2 && firsts.every((c) => LIST_MARKER.test(c));
 }
 
 /** Long prose in every cell over many lines means a multi-column layout, not a table. */
@@ -347,6 +437,17 @@ export function analysePage(pageNumber: number, lines: Line[], bodyHeight: numbe
     if (table) {
       flushParagraph();
       const tableLines = lines.slice(table.start, table.end + 1);
+      const { header, rows } = buildTable(tableLines, table);
+      if (isMarkerList([header, ...rows])) {
+        // "● text" / "1. text" laid out with a gap after the marker: a list, not a table.
+        for (const row of [header, ...rows]) {
+          const text = row.filter(Boolean).join(' ');
+          if (text) blocks.push({ type: 'paragraph', text, top: tableLines[0]!.top, bottom: tableLines.at(-1)!.bottom });
+        }
+        i = table.end;
+        continue;
+      }
+      const prevBlock = blocks.at(-1);
       if (isColumnarProse(tableLines, table.columns)) {
         // Multi-column page layout (e.g. a two-column article), not a table:
         // read each column top-to-bottom as its own paragraph.
@@ -361,8 +462,6 @@ export function analysePage(pageNumber: number, lines: Line[], bodyHeight: numbe
         i = table.end;
         continue;
       }
-      const { header, rows } = buildTable(tableLines, table);
-      const prevBlock = blocks.at(-1);
       const caption =
         prevBlock && prevBlock.type !== 'table' && prevBlock.text.length <= 120 && tableLines[0]!.top - prevBlock.bottom < bodyHeight * 2.5
           ? prevBlock.text

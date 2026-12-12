@@ -62,7 +62,8 @@ export function extractiveAnswer(messages: ChatMessage[]): string {
     .flatMap((s) => units(s.content).map((u) => ({ source: s, unit: u.quote, score: keywords(u.scoreText).filter((w) => q.includes(w)).length })))
     .sort((a, b) => b.score - a.score);
   const best = scored[0];
-  if (!best || best.score < 2) {
+  // Two matching keywords, or every keyword of a one-word question ("what is Stack").
+  if (!best || best.score < Math.min(2, q.length)) {
     return JSON.stringify({ status: 'insufficient_evidence', claims: [], conflicts: [], missing_information: 'Not found in sources.' });
   }
   const docOf = (meta: string) => /document: "([^"]*)"/.exec(meta)?.[1];

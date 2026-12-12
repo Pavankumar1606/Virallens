@@ -226,3 +226,46 @@ export function blankPdf(): Promise<Buffer> {
     doc.rect(100, 100, 50, 50).fill('#eeeeee');
   });
 }
+
+/**
+ * Layout like many real briefs and forms: a key/value table with padded rows,
+ * a value that wraps over two lines with its label centred vertically
+ * between them, and bullet lists whose items wrap.
+ */
+export function briefLikePdf(): Promise<Buffer> {
+  return render((doc) => {
+    heading(doc, 'Project Brief');
+    paragraph(doc, 'This brief describes the project scope and the expected deliverables for the vendor.');
+    const x1 = 72;
+    const x2 = 143;
+    const rowGap = 41; // padded rows: ~3.7x the text height apart
+    let y = doc.y + 10;
+    doc.font('Helvetica-Bold').fontSize(11).text('Item', x1 + 20, y, { lineBreak: false });
+    doc.text('Details', x2 + 170, y, { lineBreak: false });
+    doc.font('Helvetica').fontSize(11);
+    y += rowGap;
+    doc.text('Deadline', x1, y, { lineBreak: false });
+    doc.text('48 hours from receiving this brief', x2, y, { lineBreak: false });
+    y += rowGap;
+    // Two-line value, label centred between its lines.
+    doc.text('TypeScript throughout: a Next.js and Tailwind CSS frontend, an Express', x2, y, { lineBreak: false });
+    doc.text('Stack', x1, y + 7.3, { lineBreak: false });
+    doc.text('backend. Everything else is your choice', x2 - 3, y + 14.5, { lineBreak: false });
+    y += rowGap + 7;
+    doc.text('AI tools', x1, y, { lineBreak: false });
+    doc.text('Expected. Use Claude Code, Cursor or anything else', x2, y, { lineBreak: false });
+    doc.x = x1;
+    doc.y = y + 40;
+    heading(doc, 'What to submit');
+    const item = (lines: string[]) => {
+      const top = doc.y;
+      doc.text('•', 90, top, { lineBreak: false });
+      lines.forEach((line, k) => doc.text(line, 108, top + k * 14.5, { lineBreak: false }));
+      doc.x = x1;
+      doc.y = top + lines.length * 14.5;
+    };
+    item(['Your repo, with its commit history.']);
+    item(['README: how to run it, how it works, the decisions and trade-offs you made, what you', 'chose not to build and why, and the biggest risks you see in this product.']);
+    item(['A demo video: a short demo, then the one decision you would defend hardest.']);
+  });
+}

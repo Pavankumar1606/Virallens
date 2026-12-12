@@ -182,7 +182,7 @@ No secret has a default. `.env` is git-ignored.
 
 ## 7. Deployment
 
-The app runs fully locally today. A free deployment plan (Vercel for the frontend, Render for the API, Supabase for Postgres + pgvector) is written up step by step in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), including the **two settings that matter for security**: the database role must not bypass RLS, and `BACKEND_URL` must be set at frontend build time. **The hosted deployment has not been done or tested yet.**
+Free deployment (Vercel for the frontend, Render for the API, Neon for Postgres + pgvector, Groq for the LLM) is written up step by step in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), including the settings that matter for security: the database role must not bypass RLS, `FRONTEND_ORIGIN` must be the exact production URL, and `BACKEND_URL` must be set at frontend build time.
 
 ## 8. How the RAG pipeline works
 
@@ -250,11 +250,11 @@ If step 2 fails, the document stays hidden and a sweeper (at startup and every 1
 ## 13. Testing
 
 ```bash
-npm test          # 63 tests, ~25 s, needs TEST_DATABASE_URL (truncated!) and the embedding model
+npm test          # 65 tests, ~25 s, needs TEST_DATABASE_URL (truncated!) and the embedding model
 npm run eval      # live check against the REAL LLM (uses ~10 requests of your quota)
 ```
 
-**Latest result: 63/63 passed** (7 files: auth, privacy, ingestion, RAG, versioning, deletion, security). The tests run against real Postgres + pgvector and the real embedding model. **Only the LLM is replaced**, by a deterministic extractive stand-in ([`test/support/fake-llm.ts`](backend/test/support/fake-llm.ts)) that can also be scripted to behave badly (hallucinating, obeying an injection). Several tests were checked by deliberately breaking the code and confirming they fail. Details and the coverage map are in [docs/TESTING.md](docs/TESTING.md).
+**Latest result: 65/65 passed** (7 files: auth, privacy, ingestion, RAG, versioning, deletion, security). The tests run against real Postgres + pgvector and the real embedding model. **Only the LLM is replaced**, by a deterministic extractive stand-in ([`test/support/fake-llm.ts`](backend/test/support/fake-llm.ts)) that can also be scripted to behave badly (hallucinating, obeying an injection). Several tests were checked by deliberately breaking the code and confirming they fail. Details and the coverage map are in [docs/TESTING.md](docs/TESTING.md).
 
 **Not yet verified:** answer quality with the real LLM. The development sandbox could not reach any LLM API. `npm run eval` exercises 8 known-answer questions against the configured model and prints PASS/FAIL with the citations. Run it once you have a key.
 

@@ -3,7 +3,7 @@ import type { AbstainPayload, AnswerPayload } from '../src/chat/types.js';
 import { SYSTEM_PROMPT, type PromptSource } from '../src/rag/prompt.js';
 import { parseModelOutput, quoteOccursIn, validateAnswer } from '../src/rag/validate.js';
 import type { RetrievedChunk } from '../src/rag/retrieval.js';
-import { injectionPdf, largePdf, policyPdf, tablesPdf } from './fixtures/pdfs.js';
+import { briefLikePdf, injectionPdf, largePdf, policyPdf, tablesPdf } from './fixtures/pdfs.js';
 import { ask, llm, resetDatabase, signUp, uploadAndProcess, type Agent } from './support/harness.js';
 
 const answerOf = (res: { body: { messages: { payload: unknown }[] } }) => res.body.messages[1]!.payload as AnswerPayload | AbstainPayload;
@@ -97,6 +97,22 @@ describe('RAG answers through the API', () => {
     // The earlier answer was given to the model as context only, outside SOURCES.
     const prompt = llm.calls.at(-1)![1]!.content;
     expect(prompt.indexOf('CONVERSATION')).toBeLessThan(prompt.indexOf('SOURCES'));
+  });
+});
+
+describe('short keyword questions', () => {
+  it('answers "what is Stack" from a key/value table even though the embedding similarity is low', async () => {
+    await resetDatabase();
+    const { agent } = await signUp('keyword');
+    await uploadAndProcess(agent, await briefLikePdf(), 'Project brief.pdf');
+    llm.reset();
+    const res = await ask(agent, 'what is Stack');
+    expect(llm.calls).toHaveLength(1);
+    const sources = llm.lastPrompt!.sources.map((s) => s.content).join('\n');
+    expect(sources).toContain('| Stack | TypeScript throughout: a Next.js and Tailwind CSS frontend, an Express backend. Everything else is your choice |');
+    const payload = answerOf(res) as AnswerPayload;
+    expect(payload.kind).toBe('answer');
+    expect(payload.citations[0]!.quote).toContain('Stack');
   });
 });
 
