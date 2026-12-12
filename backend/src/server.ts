@@ -16,8 +16,10 @@ async function main() {
 
   const app = createApp({ llm: new OpenAiCompatibleClient() });
   const server = app.listen(config.PORT, () => {
-    logger.info({ port: config.PORT, llmModel: config.LLM_MODEL, llmConfigured: !!config.LLM_API_KEY }, 'ViralLens API listening');
-  });
+    logger.info(
+      { port: config.PORT, frontendOrigin: config.FRONTEND_ORIGIN, llmModel: config.LLM_MODEL, llmConfigured: !!config.LLM_API_KEY },
+      'ViralLens API listening',
+    );  });
 
   const stopWorker = config.WORKER_ENABLED ? startWorker() : () => undefined;
   const maintenance = setInterval(() => {
