@@ -55,8 +55,19 @@ export class OpenAiCompatibleClient implements LlmClient {
       throw new AppError(503, 'rate_limited', "The AI provider's free-tier rate limit was reached. Wait a minute and try again.");
     }
     if (!response.ok) {
-      // Log status only — the body may echo the prompt, which contains document text.
-      logger.warn({ status: response.status }, 'LLM provider returned an error');
+      // Log only the status, the URL called and the provider's error code/type.
+      // Never the message body: it can echo the prompt, which contains document text.
+      const errorBody = (await response.json().catch(() => null)) as { error?: { code?: unknown; type?: unknown } } | null;
+      logger.warn(
+        {
+          status: response.status,
+          url: `${this.baseUrl.replace(/\/$/, '')}/chat/completions`,
+          model: this.model,
+          providerCode: typeof errorBody?.error?.code === 'string' ? errorBody.error.code : undefined,
+          providerType: typeof errorBody?.error?.type === 'string' ? errorBody.error.type : undefined,
+        },
+        'LLM provider returned an error',
+      );
       throw new AppError(502, 'llm_error', 'The AI model returned an error. Please try again.');
     }
     const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };

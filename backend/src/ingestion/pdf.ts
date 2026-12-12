@@ -45,11 +45,10 @@ export async function openPdf(data: Uint8Array): Promise<PDFDocumentProxy> {
     disableFontFace: true,
     useSystemFonts: false,
     enableXfa: false,
-    standardFontDataUrl: path.join(pdfjsRoot, 'standard_fonts') + path.sep,
-    cMapUrl: path.join(pdfjsRoot, 'cmaps') + path.sep,
+    standardFontDataUrl: path.join(pdfjsRoot, 'standard_fonts') + '/',
+    cMapUrl: path.join(pdfjsRoot, 'cmaps') + '/',
     cMapPacked: true,
-    wasmUrl: path.join(pdfjsRoot, 'wasm') + path.sep,
-    verbosity: 0,
+    wasmUrl: path.join(pdfjsRoot, 'wasm') + '/',
   });
   try {
     return await task.promise;
