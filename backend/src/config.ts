@@ -12,8 +12,8 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-  /** Origin of the web app, used for the CSRF origin check. */
-  FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
+   /** Origin(s) of the web app for the CSRF origin check; comma-separated if several. */
+  FRONTEND_ORIGIN: z.string().min(1).default('http://localhost:3000'),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(24 * 7),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
